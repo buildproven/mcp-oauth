@@ -42,7 +42,7 @@
     "!src/**/*.test.ts"
   ],
   "dependencies": {
-    "jose": "^6.2.18"
+    "jose": "^6.2.19"
   },
   "peerDependencies": {
     "@modelcontextprotocol/server": "^2.4.0"
