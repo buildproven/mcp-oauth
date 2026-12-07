@@ -8,13 +8,12 @@ export {
   MCP_PATH,
   METADATA_PATH,
   REGISTER_PATH,
+  RESOURCE_METADATA_PATH,
   TOKEN_PATH,
-  createOAuthServer,
-  redirectMatches,
-  signupMode,
-} from './oauth-server.js'
+} from './paths.js'
+export { createOAuthServer, redirectMatches, signupMode } from './oauth-server.js'
 export type { FetchFn, OAuthServer, OAuthServerOptions, SignupMode } from './oauth-server.js'
 export { GrantStoreError, createMemoryGrantStore } from './grant-store.js'
 export type { GrantStore } from './grant-store.js'
-export { RESOURCE_METADATA_PATH, authorizeMcpRequest, resourceUrls } from './http-auth.js'
+export { authorizeMcpRequest, resourceUrls } from './http-auth.js'
 export type { AuthResult, AuthorizeConfig } from './http-auth.js'
