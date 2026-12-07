@@ -7,11 +7,9 @@
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import { createRemoteJWKSet, errors, jwtVerify } from 'jose'
 import type { JWTPayload, JWTVerifyGetKey } from 'jose'
-import { MCP_PATH, PREFIX_PATTERN, parseSignup } from './oauth-server.js'
+import { PREFIX_PATTERN, parseSignup } from './oauth-server.js'
 import type { SignupMode } from './oauth-server.js'
-
-/** Path of the RFC 9728 protected resource metadata document. */
-export const RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource'
+import { MCP_PATH, RESOURCE_METADATA_PATH } from './paths.js'
 
 // Asymmetric algorithms only: a symmetric (HS*) token would need a shared
 // secret, and allowing one invites algorithm-confusion attacks.

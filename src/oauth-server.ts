@@ -23,6 +23,14 @@ import {
 } from 'jose'
 import { GrantStoreError, type GrantStore } from './grant-store.js'
 import {
+  AUTHORIZE_PATH,
+  GITHUB_CALLBACK_PATH,
+  JWKS_PATH,
+  MCP_PATH,
+  REGISTER_PATH,
+  TOKEN_PATH,
+} from './paths.js'
+import {
   fetchPinned,
   pinOf,
   parseDomainList,
@@ -56,16 +64,6 @@ export function parseSignup(value: string | undefined): SignupMode | undefined {
   if (text === '' || text === 'owner') return 'owner'
   return text === 'open' ? 'open' : undefined
 }
-
-export const AUTHORIZE_PATH = '/oauth/authorize'
-export const TOKEN_PATH = '/oauth/token'
-export const REGISTER_PATH = '/oauth/register'
-export const JWKS_PATH = '/oauth/jwks'
-export const GITHUB_CALLBACK_PATH = '/oauth/github/callback'
-/** RFC 8414 authorization server metadata. */
-export const METADATA_PATH = '/.well-known/oauth-authorization-server'
-/** The MCP endpoint, the protected resource and the audience of access tokens. */
-export const MCP_PATH = '/api/mcp'
 
 const CLAUDE_REDIRECT_URI = 'https://claude.ai/api/mcp/auth_callback'
 
