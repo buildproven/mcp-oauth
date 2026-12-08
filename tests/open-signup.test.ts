@@ -8,7 +8,7 @@ import {
   MCP_URL,
   OWNER,
   PREFIX,
-  createWorld,
+  createWorld as createFakeWorld,
   errorOf,
   exchange,
   makeEnv,
@@ -18,6 +18,9 @@ import {
   signIn,
 } from './support.js'
 import type { Tokens, World } from './support.js'
+import { githubSubject, withGithubIds } from './github-id.js'
+
+const createWorld = (env: Record<string, string>): World => withGithubIds(createFakeWorld(env))
 
 const SIGNUP = `${PREFIX}_SIGNUP`
 const VISITOR = 'New-Visitor'
@@ -63,7 +66,7 @@ async function checker(world: World, resourceExtra: Record<string, string>) {
 async function signedFor(
   env: Record<string, string>,
   audience: string,
-  subject = VISITOR.toLowerCase(),
+  subject = githubSubject(VISITOR),
 ): Promise<string> {
   const key = await importJWK(JSON.parse(env[`${PREFIX}_OAUTH_SIGNING_KEY`] ?? '{}'), 'ES256')
   const published = await createWorld(env).server.jwks(new Request(`${ISSUER}/oauth/jwks`))
@@ -85,7 +88,7 @@ describe('REQ-SIGNUP-1: the OAuth server gives any GitHub login a code in open m
     const claims = JSON.parse(
       Buffer.from(tokens.access_token.split('.')[1] ?? '', 'base64url').toString('utf8'),
     ) as { sub: string; aud: string }
-    expect(claims.sub).toBe('new-visitor')
+    expect(claims.sub).toBe(githubSubject(VISITOR))
     expect(claims.aud).toBe(MCP_URL)
   })
 
@@ -102,7 +105,7 @@ describe('REQ-SIGNUP-1: the OAuth server gives any GitHub login a code in open m
     const claims = JSON.parse(
       Buffer.from(tokens.access_token.split('.')[1] ?? '', 'base64url').toString('utf8'),
     ) as { sub: string }
-    expect(claims.sub).toBe(OWNER.toLowerCase())
+    expect(claims.sub).toBe(githubSubject(OWNER))
   })
 
   it('REQ-SIGNUP-1: a refresh token keeps its own subject in open mode', async () => {
@@ -113,7 +116,7 @@ describe('REQ-SIGNUP-1: the OAuth server gives any GitHub login a code in open m
     const next = (await response.json()) as Tokens
     const check = await checker(open, { [SIGNUP]: 'open' })
     const result = await check(next.access_token)
-    expect(result.ok && result.value.extra).toEqual({ subject: 'new-visitor' })
+    expect(result.ok && result.value.extra).toEqual({ subject: githubSubject(VISITOR) })
   })
 
   it('REQ-SIGNUP-1: with signup unset the same login gets 403 at sign-in and no code', async () => {
@@ -179,7 +182,7 @@ describe('REQ-SIGNUP-2: http-auth accepts any subject in open mode', () => {
     const result = await check(tokens.access_token)
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.value.extra).toEqual({ subject: 'new-visitor' })
+      expect(result.value.extra).toEqual({ subject: githubSubject(VISITOR) })
       expect(result.value.clientId).toBe(clientId)
     }
   })
@@ -245,7 +248,7 @@ describe('REQ-SIGNUP-2: audience checks stay in both modes', () => {
     const right = await signedFor(env, MCP_URL)
     const resourceModes: Record<string, string>[] = [
       { [SIGNUP]: 'open' },
-      { [`${PREFIX}_OWNER_SUBJECT`]: VISITOR.toLowerCase() },
+      { [`${PREFIX}_OWNER_SUBJECT`]: githubSubject(VISITOR) },
     ]
     for (const resourceExtra of resourceModes) {
       const check = await checker(open, resourceExtra)
