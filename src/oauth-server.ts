@@ -41,13 +41,18 @@ import {
 
 const OWNER_LOGIN_ENV = 'OWNER_GITHUB_LOGIN'
 
+// Open-mode subjects are `github:<id>`. A GitHub login holds no `:`, so a
+// subject can never be mistaken for a login (an all-digit login included).
+const GITHUB_SUBJECT_PREFIX = 'github:'
+const GITHUB_SUBJECT_PATTERN = /^github:[1-9][0-9]*$/
+
 /** Who may sign in: only `OWNER_GITHUB_LOGIN`, or any GitHub login. */
 export type SignupMode = 'owner' | 'open'
 
 /**
  * The signup mode set in `<prefix>_SIGNUP`: `open` lets any GitHub login sign
- * in, with that login (lower case) as the token subject. Unset, blank or
- * `owner` keeps the owner-only rule. Any other value also answers `owner`
+ * in, with `github:<id>` (the immutable GitHub user id) as the token subject.
+ * Unset, blank or `owner` keeps the owner-only rule. Any other value also answers `owner`
  * (closed is the safe side); the servers refuse to run with such a value and
  * name the setting.
  */
@@ -779,11 +784,13 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
     return redirect(target.href, headers)
   }
 
-  async function githubLogin(
+  // The signed-in GitHub account: its login, and `github:<id>` when the
+  // profile carries a usable numeric id (`id` is `undefined` otherwise).
+  async function githubAccount(
     ctx: Context,
     settings: Record<string, string>,
     code: string,
-  ): Promise<string | undefined> {
+  ): Promise<{ login: string; id: string | undefined } | undefined> {
     const exchangeResponse = await outbound(GITHUB_TOKEN_URL, {
       method: 'POST',
       headers: {
@@ -814,7 +821,15 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
     if (!user.ok) return undefined
     const profile: unknown = await user.json()
     const login = isRecord(profile) ? profile.login : undefined
-    return typeof login === 'string' && login !== '' ? login : undefined
+    if (typeof login !== 'string' || login === '') return undefined
+    const id = isRecord(profile) ? profile.id : undefined
+    return {
+      login,
+      id:
+        typeof id === 'number' && Number.isSafeInteger(id) && id > 0
+          ? `${GITHUB_SUBJECT_PREFIX}${id}`
+          : undefined,
+    }
   }
 
   // Finishes sign-in. Only the owner's GitHub login gets a code.
@@ -845,24 +860,28 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
       return refuse(400, 'GitHub did not complete the sign-in.')
     }
 
-    let login: string | undefined
+    let account: { login: string; id: string | undefined } | undefined
     try {
-      login = await githubLogin(ctx.value, settings, code)
+      account = await githubAccount(ctx.value, settings, code)
     } catch {
-      login = undefined
+      account = undefined
     }
-    if (login === undefined) {
+    if (account === undefined) {
       return refuse(502, 'GitHub could not confirm who you are. Try again.')
     }
-    // Owner mode: the owner's login, as configured. Open mode: the login the
-    // user signed in with, in lower case.
-    if (owner !== undefined && login.toLowerCase() !== owner.toLowerCase()) {
+    // Owner mode: the owner's login, as configured. Open mode: `github:<id>`,
+    // the immutable GitHub user id (a login can be renamed and then claimed by
+    // someone else, who would inherit the old user's subject).
+    if (owner !== undefined && account.login.toLowerCase() !== owner.toLowerCase()) {
       return refuse(
         403,
         'This server serves only its owner. Sign in with the owner GitHub account.',
       )
     }
-    const subject = owner ?? login.toLowerCase()
+    const subject = owner ?? account.id
+    if (subject === undefined) {
+      return refuse(502, 'GitHub could not confirm who you are. Try again.')
+    }
 
     const clientId = text(state, 'cid')
     const redirectUri = text(state, 'ru')
@@ -966,13 +985,15 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
 
   // The subject a sealed grant may be exchanged for: in owner mode the
   // configured owner (the grant must name them); in open mode the grant's own
-  // subject in lower case. `undefined` when the grant does not qualify.
+  // subject, which must be `github:<id>`. A grant that names a login (issued
+  // before ids, or in owner mode) does not qualify, so its client signs in
+  // again and gets an id subject. `undefined` when the grant does not qualify.
   function subjectOf(
     claims: Record<string, unknown>,
     owner: string | undefined,
   ): string | undefined {
     const subject = text(claims, 'sub') ?? ''
-    if (owner === undefined) return subject === '' ? undefined : subject.toLowerCase()
+    if (owner === undefined) return GITHUB_SUBJECT_PATTERN.test(subject) ? subject : undefined
     return subject.toLowerCase() === owner.toLowerCase() ? owner : undefined
   }
 
@@ -1010,7 +1031,11 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
       }
       const subject = subjectOf(claims, owner)
       if (subject === undefined) {
-        return grantError('the authorization code is not for the owner')
+        return grantError(
+          owner === undefined
+            ? 'the authorization code does not name a GitHub user id; sign in again'
+            : 'the authorization code is not for the owner',
+        )
       }
       return issueTokens(ctx, subject, clientId, randomId())
     }
@@ -1040,7 +1065,11 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
       }
       const subject = subjectOf(claims, owner)
       if (subject === undefined) {
-        return grantError('the refresh token is not for the owner')
+        return grantError(
+          owner === undefined
+            ? 'the refresh token does not name a GitHub user id; sign in again'
+            : 'the refresh token is not for the owner',
+        )
       }
       return issueTokens(ctx, subject, clientId, family)
     }

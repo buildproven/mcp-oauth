@@ -31,7 +31,13 @@ constants are exported). With `prefix: 'WANDERPAGE'` the server reads `WANDERPAG
 variable, never its value.
 
 By default only the GitHub login in `OWNER_GITHUB_LOGIN` gets a code. Set `WANDERPAGE_SIGNUP=open` to let any GitHub
-login sign in: each gets tokens whose `sub` is its login in lower case, and `OWNER_GITHUB_LOGIN` is not needed. Unset or
+login sign in: each gets tokens whose `sub` is `github:<id>`, its immutable GitHub user id (for example `github:583231`),
+and `OWNER_GITHUB_LOGIN` is not needed. A GitHub login can be renamed and then claimed by someone else, so the login is
+not a safe subject; a login holds no `:`, so an id subject never equals a login. If the GitHub profile has no usable id,
+sign-in answers `502` and no code is issued. Before this change the `sub` was the lower-case login. Open mode now refuses
+a code or refresh token whose `sub` is not `github:<id>` (`invalid_grant`), so each connector signs in again once and
+then gets an id subject. A product with per-subject data keyed by login (for example Wanderpage `mcp_owner_bindings`)
+must migrate those rows to `github:<id>`, or let users claim them again. Unset or
 `owner` keeps the owner-only rule; any other value answers `500` naming the variable. `signupMode('WANDERPAGE')`
 (optionally with an `env` object) returns `'owner'` or `'open'`, so a server can show the mode.
 

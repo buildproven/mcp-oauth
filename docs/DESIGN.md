@@ -16,6 +16,11 @@ need the same server. One package keeps one tested copy.
   throws at creation for another form, and for a `grantStore` without `claim` and `has`.
 - Env names derive from `prefix`: `<PREFIX>_OAUTH_ISSUER`, `<PREFIX>_OAUTH_SIGNING_KEY`,
   `<PREFIX>_GITHUB_OAUTH_CLIENT_ID`, `<PREFIX>_GITHUB_OAUTH_CLIENT_SECRET`. Optional: `<PREFIX>_SSRF_BLOCKED_DOMAINS`, a comma-separated list added to the SSRF blocklist (from the injected `env`, not `process.env`). The owner login is `OWNER_GITHUB_LOGIN`.
+  In open signup mode (`<PREFIX>_SIGNUP=open`) the token `sub` is `github:<id>`, the immutable GitHub user id from the
+  `/user` profile (a positive safe integer), never the login: a renamed login can be claimed by someone else, and a
+  login holds no `:`, so the two never collide. A profile without such an id answers `502` and issues no code. A code
+  or refresh token whose `sub` is not `github:<id>` (one issued before ids, or in owner mode) gets `invalid_grant`, so
+  the client signs in again. Owner mode keeps the configured owner login as `sub`.
   Settings are read on each request. A missing or unusable setting answers `500` with `error_description` and
   `missing` / `invalid` naming the variable; the value is never printed. No other prefix is read.
 - The `typ` and `aud` of each signed value, the sign-in nonce cookie and the GitHub `user-agent` carry the lower-case
