@@ -40,6 +40,9 @@ need the same server. One package keeps one tested copy.
   `sub` and `exp`. Answers: `503` naming each missing or non-https setting (before the token is read), `401` with
   `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"` for no or an invalid
   token, `403` for another subject, `502` when the keys cannot be loaded; else `AuthInfo` for the MCP SDK.
+  When the JWKS URL has the request's origin and `<PREFIX>_OAUTH_SIGNING_KEY` is set (the server and the route in one
+  deployment), it verifies with that key's public half and fetches nothing (REQ-HTTPAUTH-4, saves a self-call on each
+  cold start); otherwise it uses the remote key set.
   `resourceUrls(request)` builds the MCP and metadata URLs from the origin of `request.url`, never from `Host` or
   `X-Forwarded-*`. `@modelcontextprotocol/server` is a peer and dev dependency (the `AuthInfo` type only). Unlike
   jobrecon's copy it does not check `DATABASE_URL`: the product checks its own store settings.
