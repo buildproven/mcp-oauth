@@ -1,8 +1,14 @@
 # @buildproven/mcp-oauth
 
 Owner-only OAuth 2.1 authorization server and token checks for a hosted MCP endpoint, shared by BuildProven's
-agent-first products (machine-setup `docs/AGENT-FIRST.md`, rule 3). Claude signs the owner in through GitHub; only the
-configured GitHub login gets a token.
+agent-first products (machine-setup `docs/AGENT-FIRST.md`, rule 3). Claude or ChatGPT signs the owner in through GitHub;
+only the configured GitHub login gets a token.
+
+Clients are public (PKCE, no secret). Accepted redirects: Claude's `https://claude.ai/api/mcp/auth_callback`, ChatGPT's
+`https://chatgpt.com/connector/oauth/<callback id>` and legacy `https://chatgpt.com/connector_platform_oauth_redirect`
+(each matched exactly), and loopback `http://localhost/callback` / `http://127.0.0.1/callback` on any port. A client ID
+metadata document must use `none`, or list `none` in `token_endpoint_auth_methods_supported` (ChatGPT's prefers
+`private_key_jwt` but uses `none` with this server, which advertises only `none`).
 
 The authorization server (`createOAuthServer`) is here, moved from `jobrecon/mcp/oauth-server.ts`, and so is the
 bearer-token check for the MCP route (`authorizeMcpRequest`, from `jobrecon/mcp/http-auth.ts`). The move of

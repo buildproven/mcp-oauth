@@ -71,6 +71,18 @@ export function parseSignup(value: string | undefined): SignupMode | undefined {
 }
 
 const CLAUDE_REDIRECT_URI = 'https://claude.ai/api/mcp/auth_callback'
+// ChatGPT's hosted redirects: the per-connector callback it uses when the
+// authorization server sends no RFC 9207 `iss` back, and the legacy fixed one.
+const CHATGPT_LEGACY_REDIRECT_URI = 'https://chatgpt.com/connector_platform_oauth_redirect'
+const CHATGPT_CALLBACK_PREFIX = 'https://chatgpt.com/connector/oauth/'
+const CHATGPT_CALLBACK_ID = /^[A-Za-z0-9_-]{1,128}$/
+
+/** A hosted (non-loopback) redirect this server accepts; each must match exactly. */
+function isHostedRedirect(value: string): boolean {
+  if (value === CLAUDE_REDIRECT_URI || value === CHATGPT_LEGACY_REDIRECT_URI) return true
+  if (!value.startsWith(CHATGPT_CALLBACK_PREFIX)) return false
+  return CHATGPT_CALLBACK_ID.test(value.slice(CHATGPT_CALLBACK_PREFIX.length))
+}
 
 const ACCESS_TOKEN_SECONDS = 60 * 60
 const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60
@@ -289,7 +301,7 @@ function isDocumentUrl(value: string): boolean {
  * loopback callback on any port (Claude Code, Claude Desktop).
  */
 export function isAllowedRedirect(value: string): boolean {
-  if (value === CLAUDE_REDIRECT_URI) return true
+  if (isHostedRedirect(value)) return true
   if (!URL.canParse(value)) return false
   const url = new URL(value)
   return (
@@ -313,10 +325,10 @@ export function isAllowedRedirect(value: string): boolean {
 export function redirectMatches(requested: string, registered: readonly string[]): boolean {
   if (!isAllowedRedirect(requested)) return false
   if (registered.includes(requested)) return true
-  if (requested === CLAUDE_REDIRECT_URI) return false
+  if (isHostedRedirect(requested)) return false
   const want = new URL(requested)
   return registered.some(candidate => {
-    if (candidate === CLAUDE_REDIRECT_URI || !URL.canParse(candidate)) {
+    if (isHostedRedirect(candidate) || !URL.canParse(candidate)) {
       return false
     }
     const have = new URL(candidate)
@@ -622,8 +634,13 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
     }
     if (!isRecord(document)) return bad('is not a JSON object')
     if (document.client_id !== clientId) return bad('client_id does not match its URL')
+    // A public client only. ChatGPT's document prefers private_key_jwt but lists
+    // `none` in token_endpoint_auth_methods_supported, and uses it when this server
+    // advertises only `none`; such a client signs in with PKCE and no secret.
     const method = document.token_endpoint_auth_method
-    if (method !== undefined && method !== 'none') {
+    const supported = document.token_endpoint_auth_methods_supported
+    const canUseNone = Array.isArray(supported) && supported.includes('none')
+    if (method !== undefined && method !== 'none' && !canUseNone) {
       return bad('token_endpoint_auth_method must be none')
     }
     const redirectUris = redirectList(document.redirect_uris)
@@ -678,7 +695,7 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
     if (!redirectUris) {
       return oauthError(
         'invalid_redirect_uri',
-        `redirect_uris must list up to ${MAX_REDIRECT_URIS} of https://claude.ai/api/mcp/auth_callback, http://localhost:<port>/callback or http://127.0.0.1:<port>/callback`,
+        `redirect_uris must list up to ${MAX_REDIRECT_URIS} of https://claude.ai/api/mcp/auth_callback, https://chatgpt.com/connector/oauth/<id>, https://chatgpt.com/connector_platform_oauth_redirect, http://localhost:<port>/callback or http://127.0.0.1:<port>/callback`,
       )
     }
     const method = body.token_endpoint_auth_method
