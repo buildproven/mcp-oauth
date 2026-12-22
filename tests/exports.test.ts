@@ -45,9 +45,12 @@ describe('REQ-OAUTH-4: the package exports', () => {
     }
   })
 
-  it('REQ-OAUTH-4: leaves the GitHub-repo grant store and GitHub App token code in the products', () => {
-    expect(api).not.toHaveProperty('createGitHubGrantStore')
-    expect(api).not.toHaveProperty('createAppTokenSource')
+  it('REQ-GITHUB-STORE-1: exports the one GitHub grant store and GitHub App token source the products share', () => {
+    expect(typeof api.createGitHubGrantStore).toBe('function')
+    expect(typeof api.createAppTokenSource).toBe('function')
+    expect(typeof api.resourceMetadata).toBe('function')
+    expect(typeof api.validateUrl).toBe('function')
+    expect(typeof api.fetchPinned).toBe('function')
     expect(api).not.toHaveProperty('createHostedOAuthServer')
     expect(api).not.toHaveProperty('oauthServer')
   })

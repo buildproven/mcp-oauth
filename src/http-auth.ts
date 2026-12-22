@@ -88,6 +88,31 @@ function configProblem(
   )
 }
 
+/**
+ * The RFC 9728 protected resource metadata document the 401 challenge points
+ * to, or a 503 naming `<prefix>_OAUTH_ISSUER` when it is missing or not https.
+ */
+export function resourceMetadata(
+  request: Request,
+  config: {
+    readonly prefix: string
+    readonly env?: Env
+    /** `resource_name`, the product name a client may show. */
+    readonly name?: string
+  },
+): Response {
+  const issuerEnv = `${config.prefix}_OAUTH_ISSUER`
+  const issuer = ((config.env ?? process.env)[issuerEnv] ?? '').trim()
+  if (issuer === '') return configProblem([issuerEnv], [])
+  if (!isSecureUrl(issuer)) return configProblem([], [issuerEnv])
+  return Response.json({
+    resource: resourceUrls(request).mcpUrl,
+    authorization_servers: [issuer.replace(/\/+$/, '')],
+    bearer_methods_supported: ['header'],
+    ...(config.name === undefined ? {} : { resource_name: config.name }),
+  })
+}
+
 interface Settings {
   /** The issuer without trailing slashes, the form the server signs as `iss`. */
   readonly issuer: string
