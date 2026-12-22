@@ -10,9 +10,8 @@ Clients are public (PKCE, no secret). Accepted redirects: Claude's `https://clau
 metadata document must use `none`, or list `none` in `token_endpoint_auth_methods_supported` (ChatGPT's prefers
 `private_key_jwt` but uses `none` with this server, which advertises only `none`).
 
-The authorization server (`createOAuthServer`) is here, moved from `jobrecon/mcp/oauth-server.ts`, and so is the
-bearer-token check for the MCP route (`authorizeMcpRequest`, from `jobrecon/mcp/http-auth.ts`). The move of
-`retire-runway` follows (see `docs/DESIGN.md`).
+The authorization server (`createOAuthServer`), the bearer-token check for the MCP route (`authorizeMcpRequest`), the
+GitHub-repo grant store and the GitHub App tokens live only here. A product never keeps its own copy.
 
 ## Use
 
@@ -49,7 +48,11 @@ must migrate those rows to `github:<id>`, or let users claim them again. Unset o
 
 `grantStore` records spent codes and refresh tokens (`claim(id, expiresAt)` is true on the first claim only). Use
 `createMemoryGrantStore()` for tests; a hosted product supplies a shared store and rejects with `GrantStoreError` when it
-cannot read or write.
+cannot read or write. `createGitHubGrantStore({ prefix: 'WANDERPAGE' })` keeps the record in a private GitHub repo, from
+`WANDERPAGE_DATA_REPO`, `WANDERPAGE_DATA_PATH`, `WANDERPAGE_GITHUB_APP_ID` and `WANDERPAGE_GITHUB_APP_PRIVATE_KEY`.
+
+Set the optional `OWNER_GITHUB_ID` (the owner's numeric GitHub id) so that a renamed login claimed by someone else cannot
+sign in.
 
 ## Protect the MCP route
 
@@ -67,7 +70,7 @@ With `WANDERPAGE_SIGNUP=open` it accepts a valid token for any subject (returned
 It answers `401` with `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"` for no
 token or an invalid one (wrong signature, issuer, audience or algorithm, or expired), `403` for another subject, `502`
 when the issuer's keys cannot be loaded, and `503` naming each missing or non-https setting (never its value). Serve
-`/.well-known/oauth-protected-resource` with `resource: resourceUrls(request).mcpUrl`; `resourceUrls` takes the host from
+`/.well-known/oauth-protected-resource` with `resourceMetadata(request, { prefix: 'WANDERPAGE' })`; `resourceUrls` takes the host from
 `request.url`, never from a `Host` or `X-Forwarded-*` header.
 
 `@modelcontextprotocol/server` (for the `AuthInfo` type) is a peer dependency: the product already installs it.

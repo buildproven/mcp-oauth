@@ -40,11 +40,20 @@ import {
 } from './ssrf-protection.js'
 
 const OWNER_LOGIN_ENV = 'OWNER_GITHUB_LOGIN'
+// Optional, owner mode only. The owner's numeric GitHub user id. A login can be
+// renamed and then claimed by someone else; the id never changes hands. When
+// set, sign-in needs the id to match as well as the login.
+const OWNER_ID_ENV = 'OWNER_GITHUB_ID'
 
 // Open-mode subjects are `github:<id>`. A GitHub login holds no `:`, so a
 // subject can never be mistaken for a login (an all-digit login included).
 const GITHUB_SUBJECT_PREFIX = 'github:'
 const GITHUB_SUBJECT_PATTERN = /^github:[1-9][0-9]*$/
+
+/** A positive safe integer in decimal, as GitHub numbers its users. */
+function isGithubId(value: string): boolean {
+  return /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value))
+}
 
 /** Who may sign in: only `OWNER_GITHUB_LOGIN`, or any GitHub login. */
 export type SignupMode = 'owner' | 'open'
@@ -857,6 +866,11 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
     if (!signIn.ok) return signIn.response
     const { owner, github: settings } = signIn.value
 
+    const ownerId = (env()[OWNER_ID_ENV] ?? '').trim()
+    if (owner !== undefined && ownerId !== '' && !isGithubId(ownerId)) {
+      return configProblem([], [], `${OWNER_ID_ENV} must be the owner's numeric GitHub user id`)
+    }
+
     const headers = new Headers()
     headers.append('set-cookie', nonceCookie('', 0, ctx.value.issuer))
     const refuse = (status: number, message: string): Response =>
@@ -889,7 +903,11 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
     // Owner mode: the owner's login, as configured. Open mode: `github:<id>`,
     // the immutable GitHub user id (a login can be renamed and then claimed by
     // someone else, who would inherit the old user's subject).
-    if (owner !== undefined && account.login.toLowerCase() !== owner.toLowerCase()) {
+    if (
+      owner !== undefined &&
+      (account.login.toLowerCase() !== owner.toLowerCase() ||
+        (ownerId !== '' && account.id !== `${GITHUB_SUBJECT_PREFIX}${ownerId}`))
+    ) {
       return refuse(
         403,
         'This server serves only its owner. Sign in with the owner GitHub account.',

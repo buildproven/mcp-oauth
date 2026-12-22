@@ -28,8 +28,8 @@ need the same server. One package keeps one tested copy.
   A product moving from its own copy of the server re-registers its clients once.
 - `GrantStore { claim(id, expiresAt), has(id) }` records spent codes (`code:<jti>`), spent refresh tokens
   (`refresh:<jti>`) and revoked token families (`family:<id>`). `expiresAt` is in seconds. The package ships
-  `createMemoryGrantStore` for tests and single-process use; each product supplies its own adapter (private git repo,
-  Postgres) and keeps its GitHub App token code. A store rejects with `GrantStoreError`: the server then issues no
+  `createMemoryGrantStore` for tests and single-process use; `createGitHubGrantStore({ prefix })` for a product
+  whose store is a private GitHub repo; a product on Blob or Postgres supplies its own adapter. A store rejects with `GrantStoreError`: the server then issues no
   token, logs the message, and answers `503` without it (unless `ownerAction` is set, for a setup step the owner must
   take). Any other error from a store is a bug and is not caught.
 - `src/ssrf-protection.ts` guards client ID metadata document URLs: https on port 443, a host that resolves only to
@@ -50,6 +50,24 @@ need the same server. One package keeps one tested copy.
   each with its own `typ` and `aud`.
 
 Redirects: `https://claude.ai/api/mcp/auth_callback` and a loopback redirect on any port for Claude Code.
+
+## GitHub data repo (0.4.0, 2026-12-22)
+
+Until 0.4.0 each product kept its own copy of this code, and council, jobrecon and retire-runway each kept a copy of the
+whole server. Brett: "there should never be copies anywhere". The one copy is here.
+
+- REQ-GITHUB-APP-1 to 5: `createAppTokenSource({ prefix, appId, privateKey, repo })` mints an installation token
+  narrowed to the one repo, reuses it while more than 5 minutes are left, shares one mint between callers, and rejects
+  with a `GitHubAppTokenError` whose `field` is the setting to check. No error text holds the JWT, a token or the key.
+- REQ-GITHUB-STORE-1: `createGitHubGrantStore({ prefix })` keeps the record in `<PREFIX>_DATA_PATH/oauth-grants.json` of
+  `<PREFIX>_DATA_REPO`; a write sends the sha it read, so two instances never both claim one id. The file and its format
+  are those the products' copies wrote, so a product that moves keeps its record.
+- REQ-GITHUB-STORE-2: a GitHub or file failure rejects with `GrantStoreError`; `ownerAction` is set only for a setup step.
+- REQ-GITHUB-STORE-3: settings are read on first use; a missing or malformed one is named, its value never printed.
+- REQ-OWNER-ID: in owner mode, when `OWNER_GITHUB_ID` is set, the GitHub account's numeric id must match it as well as the
+  login; an unusable value answers `500` and nobody signs in.
+- REQ-HTTPAUTH-5: `resourceMetadata(request, { prefix, name })` answers the protected resource metadata document.
+- `validateUrl`, `fetchPinned` and `pinOf` are exported, so a product that fetches user-given URLs uses this SSRF check.
 
 ## Release
 
