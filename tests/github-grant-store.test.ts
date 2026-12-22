@@ -119,6 +119,21 @@ describe('REQ-GITHUB-STORE-2: a failure rejects instead of guessing', () => {
     expect(writes).toBe(0)
   })
 
+  it('rejects with a GrantStoreError when the body is cut off or is not JSON', async () => {
+    const answer = (body: BodyInit) =>
+      createGitHubGrantStore({
+        prefix: 'TESTPROD',
+        env: ENV,
+        now: () => clock,
+        cache: new Map(),
+        fetch: async (url, init) =>
+          url === URL_OF_FILE ? new Response(body) : fakeGitHub(url, init),
+      })
+    const cut = new ReadableStream({ start: c => c.error(new TypeError('terminated')) })
+    expect((await caught(answer(cut).has('x'))).ownerAction).toBe(false)
+    expect((await caught(answer('<html>').claim('x', seconds(60)))).ownerAction).toBe(false)
+  })
+
   it('rejects with ownerAction when the app is not installed on the repo', async () => {
     installed = false
     const error = await caught(store().has('x'))
