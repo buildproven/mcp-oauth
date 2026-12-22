@@ -153,7 +153,13 @@ function openLedger(input: GitHubGrantStoreOptions): GrantStore {
     if (!response.ok) {
       throw new GrantStoreError(`GitHub returned ${response.status} for ${where}`)
     }
-    const body: unknown = await response.json()
+    let body: unknown
+    try {
+      body = await response.json()
+    } catch {
+      // A stalled or cut-off body, or one that is not JSON.
+      throw new GrantStoreError(`could not read GitHub's answer for ${where}`)
+    }
     if (
       !isRecord(body) ||
       typeof body.sha !== 'string' ||
