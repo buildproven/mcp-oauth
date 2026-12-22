@@ -22,7 +22,7 @@
     "prettier": "^3.10.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "description": "Owner-only OAuth 2.1 authorization server and token checks for hosted MCP endpoints",
   "license": "MIT",
