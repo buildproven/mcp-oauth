@@ -59,6 +59,7 @@ describe('REQ-OAUTH-4: the package exports', () => {
     expect(readPackage().exports['.']).toEqual({
       types: './dist/index.d.ts',
       import: './dist/index.js',
+      default: './dist/index.js',
     })
   })
 
