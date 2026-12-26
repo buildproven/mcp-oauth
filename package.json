@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
@@ -46,6 +46,6 @@
     "jose": "^6.3.1"
   },
   "peerDependencies": {
-    "@modelcontextprotocol/server": "^2.4.0"
+    "@modelcontextprotocol/server": "^2.6.0"
   }
 }
