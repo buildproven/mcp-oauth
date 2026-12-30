@@ -1,5 +1,5 @@
 /** Package version, kept in step with package.json by tests/version.test.ts. */
-export const VERSION = '0.4.1'
+export const VERSION = '0.5.0'
 
 export {
   AUTHORIZE_PATH,
@@ -23,3 +23,5 @@ export { createGitHubGrantStore } from './github-grant-store.js'
 export type { GitHubGrantStoreOptions } from './github-grant-store.js'
 export { fetchPinned, pinOf, validateUrl } from './ssrf-protection.js'
 export type { DnsResolver, PinnedAddress, SSRFValidationResult } from './ssrf-protection.js'
+export { compareToolSurface, toolSurface } from './tool-surface.js'
+export type { ListedTool, ToolInputSchema, ToolList, ToolSurfaceEntry } from './tool-surface.js'

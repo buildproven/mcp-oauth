@@ -75,6 +75,21 @@ when the issuer's keys cannot be loaded, and `503` naming each missing or non-ht
 
 `@modelcontextprotocol/server` (for the `AuthInfo` type) is a peer dependency: the product already installs it.
 
+## Keep the tool list steady
+
+A chat keeps the tool list it loaded when it started, so within a major version a server keeps every tool name and
+argument. Commit the list once as `tools.snapshot.json` and compare in a test:
+
+```ts
+import { compareToolSurface } from '@buildproven/mcp-oauth'
+
+expect(compareToolSurface(snapshot, await client.listTools()).breaks).toEqual([])
+```
+
+A removed tool or argument, a new required argument or a narrower type is a break; new tools, optional arguments and
+descriptions are not. `npx mcp-tool-surface tools.snapshot.json current.json` does the same from a shell, and
+`--update` writes the new list to the snapshot when nothing breaks.
+
 ## Develop
 
 `npm ci`, then `npm test`, `npm run lint`, `npm run type-check`, `npm run format:check`.
