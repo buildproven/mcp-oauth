@@ -69,6 +69,15 @@ whole server. Brett: "there should never be copies anywhere". The one copy is he
 - REQ-HTTPAUTH-5: `resourceMetadata(request, { prefix, name })` answers the protected resource metadata document.
 - `validateUrl`, `fetchPinned` and `pinOf` are exported, so a product that fetches user-given URLs uses this SSRF check.
 
+## Tool surface (0.5.0, 2026-12-30)
+
+`compareToolSurface(baseline, current)` (`src/tool-surface.ts`) answers one question: does a chat that loaded the
+baseline tool list still work? It compares names, arguments, `required` and `type` only. Changes inside nested objects,
+enums and limits are not checked, so a product's own tests still cover those. The product commits the baseline
+(`tools.snapshot.json`) and compares in a test, so an additive change passes without an edit. The CLI
+(`mcp-tool-surface`) returns 0 for no break, 1 for a break and 2 for a file it cannot read, and `--update` never writes
+over a baseline that the current list breaks.
+
 ## Release
 
 - REQ-OAUTH-RELEASE: When a `v*` tag is pushed (or `release.yml` is run by hand for a tag), the workflow shall run the

@@ -1,6 +1,6 @@
 {
   "name": "@buildproven/mcp-oauth",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -36,6 +36,9 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     }
+  },
+  "bin": {
+    "mcp-tool-surface": "dist/tool-surface-cli.js"
   },
   "files": [
     "dist",
